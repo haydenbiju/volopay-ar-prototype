@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Volopay AR Prototype</title>
+
+<style>
+/* Layout: one app frame, a four-step rail on top, one view at a time with a soft fade */
+:root{--primary:#4B4EFB;--secondary:#F5F5FF;--tertiary:#E0E0FD;--ink:#14213d;--mut:#5b6577;--white:#ffffff;
+--ok-bg:#dcf2e6;--ok:#116a3b;--warn-bg:#fdf1d8;--warn:#8a5a00;--bad-bg:#fde4e4;--bad:#a12626;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--secondary);color:var(--ink);font-family:Inter,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:1.45;
+padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:980px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+header img{height:30px;display:block}
+.tag{font-size:12px;color:var(--mut);background:var(--white);border:1px solid var(--tertiary);border-radius:20px;padding:4px 12px}
+h1{font-size:26px;line-height:1.2;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 18px;max-width:62ch}
+.rail{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+.rail button{all:unset;cursor:pointer;box-sizing:border-box;background:var(--white);border:1px solid var(--tertiary);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center;min-width:0}
+.rail button:focus-visible,.btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.rail .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--tertiary);color:var(--primary);font-weight:700;font-size:12px;display:grid;place-items:center}
+.rail .t{font-weight:600;font-size:13px;line-height:1.2}
+.rail .t small{display:block;font-weight:400;color:var(--mut);font-size:11.5px}
+.rail button[aria-current=true]{border-color:var(--primary);box-shadow:0 0 0 2px var(--tertiary)}
+.rail button[aria-current=true] .n{background:var(--primary);color:#fff}
+.panel{background:var(--white);border:1px solid var(--tertiary);border-radius:14px;padding:22px}
+.view{display:none}.view.on{display:block;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h2{font-size:18px;margin:0 0 4px}
+.hint{color:var(--mut);margin:0 0 16px;font-size:14px}
+.btn{all:unset;cursor:pointer;box-sizing:border-box;background:var(--primary);color:#fff;font-weight:600;border-radius:9px;padding:10px 18px;display:inline-block;text-align:center}
+.btn:hover{filter:brightness(1.07)}
+.btn.ghost{background:var(--secondary);color:var(--primary);border:1px solid var(--tertiary)}
+.btn[disabled]{opacity:.55;cursor:default}
+.row-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
+.tablewrap{overflow-x:auto;border:1px solid var(--tertiary);border-radius:10px}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);background:var(--secondary);text-align:left;padding:10px 14px;font-weight:600}
+td{padding:12px 14px;border-top:1px solid var(--tertiary);font-variant-numeric:tabular-nums}
+td.r,th.r{text-align:right}
+tr.new td{animation:flash 1.6s ease}
+@keyframes flash{from{background:var(--tertiary)}to{background:transparent}}
+.chip{display:inline-block;border-radius:20px;padding:2px 11px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.sent{background:var(--warn-bg);color:var(--warn)}.paid{background:var(--ok-bg);color:var(--ok)}
+.late{background:var(--bad-bg);color:var(--bad)}.part{background:var(--tertiary);color:var(--primary)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;background:var(--secondary);border:1px solid var(--tertiary);border-radius:10px;padding:14px;margin-bottom:16px}
+.form label{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
+.form select,.form input{width:100%;padding:9px 10px;border:1px solid var(--tertiary);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{border:1px solid var(--tertiary);border-radius:12px;padding:18px;background:var(--white);min-width:0}
+.card.soft{background:var(--secondary)}
+.big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;margin:2px 0 10px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+dt{color:var(--mut)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:flex;gap:12px;padding:0 0 14px;position:relative}
+.tl li:not(:last-child)::before{content:"";position:absolute;left:8px;top:18px;bottom:0;width:2px;background:var(--tertiary)}
+.dot{flex:none;width:18px;height:18px;border-radius:50%;background:var(--tertiary);margin-top:2px}
+.tl li.done .dot{background:var(--primary)}
+.tl b{display:block;font-size:14px}.tl span{color:var(--mut);font-size:13px}
+.success{text-align:center;padding:10px 0}
+.tick{width:52px;height:52px;border-radius:50%;background:var(--ok-bg);color:var(--ok);font-size:26px;display:grid;place-items:center;margin:0 auto 10px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:90px 1fr 90px;gap:10px;align-items:center;font-size:13px}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--primary);transition:width .5s ease}
+.bar .track{background:var(--tertiary);border-radius:6px;height:12px}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;max-width:calc(100vw - 32px);z-index:5}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.foot{margin-top:18px;font-size:12.5px;color:var(--mut)}
+.pay-note{font-size:13px;color:var(--mut);margin:10px 0 0}
+@media(max-width:700px){.split{grid-template-columns:1fr}.rail{grid-template-columns:repeat(2,1fr)}h1{font-size:22px}.panel{padding:16px}.bar{grid-template-columns:70px 1fr 78px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head><body><div class="wrap">
+<header><img alt="Volopay" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMMAAABBCAYAAABsBxB5AAAQAElEQVR4Aew7CXQcxZX/V8/osi3fNtgETHASMMHYljVjA7Z6ZHP40Eg2iE2AELIEhySbBTbsBgiwypKQcGQdkiwQckEIGBBE0tj4ELbU8oE0OmwTiOIsJmsIYc1pLF86pvvnV0sz6p5LM/L4wO56VV2/fv3/q+p3/Tq7BTjO0YCjAVMDjjGYanAejgYAHGNweoGjgT4NOMbQpwgncjTgGIPTBxwN9GngE24Mfa1wIkcDGdCAYwwZUKIj4sTQgGMMJ8Z7dFqRAQ04xpABJToiTgwNOMZwYrxHpxUZ0IBjDBlQ4qBFOIzHlQYcYziuXodTmWOpgUwYA55fvHiip6h0jlddfIVH9X9ZhlnFpSWeoiWzp6nqiGPZQKdsRwOpamBQxuDxzBtd6Csp8vr893p8pZtzDKUVBawGVFYg4uMyEMELKIzaHMz/k8fn1wqL/LfP8JUVFBSU5KVaOYfO0cDR1EBaxnDeokUjZ6plN8OQoVsECA0Ab0eACwDhFAAYysHFIezdDAwlwAkIWCQE3usGo0kZhhtmFftvmKSqOeA4RwPHkQZEKnWRo7nHV3pt3kHlVQVpOQJ8LhW+WBp08awxiwgfG4f5QTm7QEVFSnWIleVgjrUGTrTyB+yI04uXnqHk42NsAE8A4ETIkEPAqUiiurB+6yOfnj9/eIbEHndiCn1l82YVl37HGo67SjoVMjWQ1Bg8Fy35bBaF1nPHvdqkzvADEUbw8mnZmNCQJ6edoBttQcZiIviRNWRYjY64DGkgoTF4fYsKwK03AOBkOMKOjaIkC4ZvKiguO+sIF+WIdzSQUANxjcHjW3w+kbIGAU9JyJnhDDaIzyuG8cwkZ2MNjjs2Gog1BlV1ISiPIeJYONoOccZ4yn/otNnluUe7aKe8k04DMQ22GUN5ebnigfxHmcrD4ah7BOATW1w2IavrX4564U6BJ70GbMbw1vuHZgPiV465VhBu8sxbMnqgenj5zsOr+u8JB49a+l1VLRuRjK+gpCTP4/P/u9fKx+lEPBf6yj83q9j/9UK19OeFvtIaLiPg8ZU8NUv13zmzuMyT6aPhKVOmZF1QvKTY6yu73ePzP+FR/Ss9ammV11f6KMdf886bNz5RXSV+ls9/obVtEpZfCMg8WdfZxaUXsJzvFqr+FR6W7S32P+lVS29Nd79WoJaMma2WXe9R/Y8U+vw1Xp//BW9RyUNeX+lClVcXZnn84HLu9Fp0XVi8uITRpi9UF57iteRJ2OMruWXqJZcMMQkSPOSgze/kRklvDdMvvHhCApaU0P3GIM/7UfkxAo/OKbEeOSJEnIi6fvNAJRDCp9l47wwHRPj+fsOYm4xP7KfZCHh/mEfGnD4tmqewqKTQq/pf6oHudiJ8WCB8k5Xl5zJKEMRVhHiPQhT0alv/5FEXfZmv1uUlIwzacQcqnOu/adi4yTt0MjYA0L1cr2sRcTEilAHA1zh+FIyhb3MHrOY7mnMZF+OJqFC2yRrcBo2cofonexq2vmQQbGE53xeIX0CWDYTXAMIDLjJ2cMddPv2CpWfECLUg5GDi9ZXe7RJip4H0K5ZxowD0A+BSEOJfAeDFQ5D/Z8+80jkMA5fzHUDsf0eGwrQyB6BFW70bAIts+YA/zu3K8UAS98b7HWcahPfZ+AReO9zd814StgGzRJiiUGueSgAzw+ljHiN8dYpaLm+1IaETuAIBOq35QkBE2VZ8GBYkFoThvjhEulHTB5uRR12yGIV4iZU9n+VHdGRmRj8QzwZ0/cY1bOIPo7NSTU8pL8/y0vCHhIIPcplnDsDn4g5YioB13rmlCwegNbMVRRnrRqxhnmITEfeBLoF4c3a2vtbrXZAfj0TW07VP/IYNrgIIEt8NIZ9AGsAz6OLz48mx4nTE37PhUz8OkQRc05+OhVyYewMC2OpIOj2qaVooljp1jDBJeVYQwn0TF9CbNpFRDwSDMTuZZkdMQOrkvIH8LisfE7/JGpAyGYzn8ZSh0PnNeDlhXJ6+p4WQ2sNpM0a4OLIsMBH9jymqOpQVvaQfAyDrlCdymqHPyQ6GaDzH+NiXbeoAe/pIIxHTCkD8thxZ5VIkkpEKwLof+n73f4GgrzO59XMWTrJH6I6nJwQcRwpVyhmMqZJ6Q4f/YIIpHAb0XNbZkJf1s0lq7OcyXM9bCKEc2cEADgFGAOEjBKxxSOxIcT8LgO+A1REuKLj00lOtqDAsl2AIdF043Re/3YUdj/TBg46E5PTU/ekMrnjS5QUZ8ADkdBd0UFZhdAAQ8kVKUXEDAdTmEk638rmG0XlItC4uQwQpvlDBnSWSjALkSMBLmIesaAT4VK4u4o6Yw3DEpUh4upWep/pfaFrlfomT63VQ4GGG7adZRK9zG66GkH62odNZBtECHh3X2kc0AAT8ZmHdtlmQhvNs3Ho5CrgFABFsjgI8Zc0xQjA5RJ2fQ0S5BLF1GgTMQ4EPDnT6xryXmKIJ1lMILgNd/2yPHppCiFdxG/5o5tkf1443httmkUK1bBog3IEAZp+xkL+DSMu6QZ/Guj1TJ93Heb/lwB5nAYFdl4y1+rb1lXsFwZNWHCKcKrpzyq24MHwA8uczPI5Dvyd8frumfdyPGBxkNkwoXeexBU9KJoLIGBZcs6ajnTtOdGiaO+133FlqE/Fzp9c1rfpjK9+E7OyDzGOWn5AP4fTVdW1J17DuYVTFciyK4FfDo9fkyQuyY+QSfZFxltEXe7qNDp6mGct+6LizvsRRVHm05cAhmNNcX/N0cOOq11s21vytRQusbVZnLOIX/QPuTFw8c7Hnl+gWivFvDKbkVVUeY+OtLCfLysDv4tsf/q3nyjZt1WZZ3lZt3c6muuqfhRR9NtPZZkIEmHOau+tixif0TCO4jNvfhb0lzZtq1gW5HVs3vvjn5rrqFbmUfSEzvsDB5nk8v82KQIIvsZx8K47hVsMNs5rqAr/cVr/qlSatelertkoL1tf8M+vlejaeg8iO6ZJ7FzwNiB9ZibjCV7F+RlhxElYQ5TuSoBlY+Txe6L8wE4f5MDujAaKIG2rCieQJRXzBPD2JR1BRYSgK3EoAe+Nl8wh06Sy1TLXmvfVB52JATPoSmX4UCCXpunNLILCP6V7k0O8R54yeoJzejwCYXbx4IiDIFx9B8wuu3q71jigqd0wALAO7Cwkdv/5aMPCuHc2pigpjeNbwHxHgK5yKeE5fNqGgIC+CSAIcxKHncvbnOfR7ojXvUcfDO3eu6epH9kJt61e9xYti2dEsy1JEQ+BXeykSPA1jNRvCT3ZpmoWvl1bOiopbfIONZVcvpu+J5J2mqiNkytSNMOZJOBwIqENXXMtaamv+FsZZ42B94DcA4n+suERw4/qa1/hdPGXNJwLPASO/2IornFv6KcbbcIJwU5u2coeVbrBwrwEQDbyeJBilkP6fUxJsamWD2JrjWigCCAPo7givqrqIxJ0IMVMuRDsk45xoXEwaSW6AuZ9EcnIMFGokxQAZykUcncIh4nXUnw8n9oix4xEh6tMTamrcWPNqmCY6rq198gAQybIjWQg4ZMLIiSl+1StO405oNxwU1bvidNpwAVmdWXJZ0x5Oy5jrPV3GiQIJ8WwymS/XVr1HhH+w8nM7srIg39THR90jR2HsR5qtretf2GbliYVDT8fi4mKoB0gag7lclRTITiBdzzByML1w4eU8oEXeIQHwntP4pZmZgYeQMlBA1NJAYuMFsXAIdJXGy2Ec9RA9QAhvMRzjEcE3FLuWTZ68INsDw7/N6ZkxRPEQAs6Mh7bi8oyOlYD0f1YcCrzCmtYBbKM+b8LeOiSwAfqc2wiNZK2P7kuaEaIImkCShwD8M2ezeH72eaHDhD4waYSAMXonQVJeQr7GxspD1FtmhIaAy6uoEBFEFOCi0NYoVEySl3dxRlcyO16O6JIzRPSy8y8xQqIQC4tmvgp8ABCFjptsq6+Rut5ozSSBF81Q/WdJXDlfCAMZX5NwJBC16RDiY+gI5rCAXgUSjExVCr/A7xYk+OSap6sPhEF3sCzrKM3JiL9n9GnuBkT6fgQzAMAb99hTnSge3kh3AuFLUegZM+ct+rTEFfLlDpdpm+Z1wpWvbehf/ii6LgjQsp8A3mfqByR/skCIsq1kpeF1rW0PEM6LicmIoUPd6Imhi0IggY0GAcQkTYuRFWbrDsHBMJwo1g0enBNk6i5FIAB76HcGHOpPxIcqKir4rIG37PGzY7AE9DAAUTgDAfPdCHKfB3/dfYiXy3h2OM+MCVe0mHcVZuqwH6YxcOlJd/zWUhDhHCWUe7sVZ4VzoONZ7nhrrbgwzI3LA0QvgL3TQRKHiGYdk5CYWTwrLQfLKIQAY1AXS2Wmgu4rZVrCfSHkcrl+3QebkZtccoq2dRohxKfMzCQPA0GebNiMqMfQ9yRh6c9C7OhP9EJIYmwvlOSJNMqWi3BwV5KlFboHbgeiItthE0sIcj8G4KKDvB6RRt+fL+DU/kR8aMrsS0cBQep9K2fYJiB8wyqNTeNLcs+iKOIGKx4QOgh7Vthwh5kQkh8BbZ1A4pIFFPgtj28JW2osFY/SIW6QHPntyoslTQnDdWNbHZh0qxbYCQbapkyB4uqC+eXDCehKAEToc0i0rTFqvetyKfL28u99JH0RLZqkxp63g8UJ0ossSROk7J4BlxCSkAz9dQDsAYsjQebNrQVlA+UNMOv3PBuSKO7SNEwjCOeH4UQxkqHG5OnirxI3WnR/KJBshsvKLDDrIgkShCHurPnILkF2DDq45qkOftn3cUZk2cnsnzlk5PNNPPQeD3Om9KTDqkzOClKmaQyAZDvWkhlJA2EeUuiuRDRNvP5jZT2XKD8dPN8DpFw3VqT9iBBhqqJ3LyJAW+chpF9F10HTKvcTQGQP0ZuP48bjsGt74djnzDmLPQBoW37xNN/eunbtbkjB6e48uRm2n1QRXulVl54Wl533BWKfcjuP2Pa9BoH9NC2W+Sveixd/JhbdiyksKi0hRNtJG+e8PWl8lnmvUVtbe4AIX2Oc1X/G3YE3WhFW+KJFi0YKRcjLPit6QFh3ZVXy4PWmjVDBewnQevQfIuqJe1hj40szYRoDEbydJh8AioVedbFtkwoWp+twGwH8rwU1KJDXxztTZezJ7QrwEs18gSYPgWzfjxAg30zzg+v0MZIS907EUGgFIBhMZvFiuaeo5FuTVMsMwZ1ytrrkMn7ZvwPAMWBxaIhHkSthQSUE2/jCCYlW2QgQzgDSX/AUlxRb8VNUdai3oe1OFh198fVeyGX81EobAyNOpB7lD4U+/1LguofzJ3GbPGrZ9ULAc1YdgenoycrKysgIDYjPmOjIg2si4Aden/8uWbcIGgC96tJZ3QeUegAo4JCWN3UC4qkopvFcP/kue9EEwQMfDGnqTWTu2VsAEk/XaQvNBRR3yc1pPM4WvpwSBHfHy0sHhwalbFDb1qx5nwywnUiwEu3rfoJNl6nT4i4rWl+q2Y4G1ETVj2958LqeZgAACFBJREFUxfLxmL/FU+x/xPwyc+P2tQYav0dE2xEqDyqv6dhdGcWfPGmEuCOjuRyJEArwIIgqT3FpYJav9L89vtJHh2F+kHHRhgBs3A/J+wdI7t5FhM8LwKc8Dds2eYtLf1tYXPbkOBy+GYVpSDlWdpb5Frk7f2nFhYzcNVzYdisOAHMIsGIo5r/i9ZU+L+V6iv0bAPXViHg+8LqeQzek64TCR94UcydiEfOT9vbK9OVaBMQDhUSSgZt5eicJpxdwKoIr4VSZA3t52UJN6cm0UlMHZRtJjxqt1BLWheDRWkIJgjBWVFRURI3+fbSI1JHdyRdYZDtz51wFAGcg4Y0gv8wkkpeFo8Hu3jSQrkh3HdvEN8E6GHIp9oFNHEE+EpQQwC1s0HykiFMYzrbS8HJird7x9gNWXFyY4EHGy1E+h2VdwJ36OkF0DcMFwEtezuv3CAbn3dFcW2s7qm7TVnxgKMYyJrTVk2UIBJSndpcDwXVIKD/HGMl1NciA+xmXdqfN1T+UXwpz34E4jt7Jhb3VcTIOG2UaQw9gkAD7lxfpiEW8aabPbxshw+xyM008woXT6cY80r6x4MKZttOFgWS43W4+r0bbrXCEh2AHoCvuEilM075u3Uf73t35Re5ozxGAEcYnivtogjrQpa31gb8kokuGZ74tCFSGBKktCfn0iHVzXx5ll7e1tfUkky3zenSqJaJ7uIxOmU4UEGAPGcYdTVogeplisrRsWNlCCDEGYWbaHzoBPLH/vdcHNlQ7n5mS/cZwodzXxRzfcrsfk/kmYYYfpjFs16rfBKKqwchmBY5QCL8Xl1dVXUgkR7242QMiEZ5JOIonYG5cV7mHu/CzcbMJn27eUPVh3DwLsr29vfuMMdlXCaAl3L6neXTbY8kOg9yxaLMgvD6XRqrcof8SzhhM3FQf2EK5QwuQ4AaufzMbY1ccOR8w/ilBYmGzVnOb3PTHoYlBCUU38qDjB4SilN8zrwIwyoD4pIjg+S7QfcH6wP0xAiyI5rqaKr0nxMfj8FNGx+iF6/+qYdC3FhVN/6rUI9MMyrdeNE0ud6N1ur9H70lvGZpG6aYxMD2JmO/KGZuqR/inwrm8OYui98CwLwOC/P4mKieFJMKH+yn74RQoo0ko6Jt23z7KGhYdcvHjH0YTJ0rLzSN30EBTfc3Vp4/NGmvocLrOdyQIykUhMs4RnVmjgvWBOU1a9eOa9jgbBsR1+8Zmfye6HnEJGSmPFpu0ml8FG2q8ne7O0cJtnAMk5ogQekOhzgkLiqaPb64PXNNYX9XA5Gl5OZoG66prg1pgTkhxj0XUC5DbAiLr3FzqGB3Uasq31a96BXmpCAO41s0v/jVYX3NTsGj6GAVxsiLEBdx/vC4XTWzSaqa2NAQeqaioMGdVbvupHCLv4qPc7pR+6S1s2C6XW3L51V8bNthtm9bYPkXpzzx8KGwM0FQ0vQUIB72+RwXuLyhZlheukmduyZmsWPnZcRiVVszT+q/b+bgzLaYwMb8IyRsdZIcIk6QTS8OQBwKtddXNTfV/2MI37TvkZxGpyGivrOyOrkcqfH+srT3QWLtyR1Cr2ty4qbq5bdO6/w93sFT4k9HIE5umulVbZVuCGyrbB6sXYD2/XFf9xssbqhobWTdbXgrELLWj275zTewHiDF1ragQvG+Rl2z51jye2X5iTacHD0wdMQbZMIH6Xcwib2I5Ss8j4Fli/+47I1wK8giAUyPp9IA3kXp+lh6LQ32iaKBg87ZzeUWxyN4erGuur4q/F7QTDjrVbwwsIpv28/SLTzM4KM/CbpDfAxUUl50FgHwqA4NzRMuD2pr07z4GV5rDdZxpwNWDZVwlyy+/vE7Q6QnGHVHP/bdfvpwuc2nETUDQ1I9NB8IxiuF6w0Ukfw+1TXEpS0F48F3oyPjtYsrlO4THVAPeef7xJIxvWCtBhH/vDIm437tZ6Q4XthmDFKbJzaDSfT3b4vsyfTQDEQTFoc4f7tJif0I5mvVwyjp2GqCQuBIBT4mqwao/vlwlvx2LQmc2GWMMUnxwg7ljXwiA9ptROKKuFaH7isbGdSl/i3REa+MIP+oamKaqI/hG/GZbwdwpCHq+Z8MdoURcY5BlNWuBVl0x5LdH9t8BZWamgwGrefNeFr1PyHQxjrzjWwPZmL8UwLzNhojT4ZmWDP6zEJEbB0hoDJK2dX1gm5CfHhBUA1soZN6F+FLu5yF31lWNdauiPp/OfGEng0QC3IwEt1kDgdj9SWi7MHAPRtXdwJ7lR6vuSY1BVqJRC+xcoE6/HA2xjDfWGVMqAbWDQZfkQMct8txbluWEw9eAnNGbtJr7rIHvRWzfEx1+KUdGQmNDTZW13hJu0VZvPzKlxUod0Bgki7zsadKqnugCPIc78D08S8hbwEH8vMNbZICgQcZX3qNRBcGGQL08wZJlOMHRwLHWQErGEK7kdq36Y+7Ad+/bnTXdAGM+IP0YiKdloPcRQF7WyS8jmZwIEboAcC8A8H0B1hFPfxw8ojPL16KtfHyXlvgTBuZxvKOBo66BtIwhXLv29srulvqVDcG6wK1BrXquTqGpigELCaFcjvq8br0OiK4E0i/ror3nBeur5zXz1C2n8FQ/YwiX9QmOnap/wjQwKGOIaiPxum73loaaTc11NVUtPOo319f8rqk+EAhqK5u2a9rHUfRO0tHAcamBTBjDcdkwp1KOBtLVgGMM6WrMoT9hNeAYwwn7ap2GpasBxxjS1dhJQ3/yNdQxhpPvnTstTqABxxgSKMZBn3wacIzh5HvnTosTaMAxhgSKcdAnnwYcYzj53vnJ0eJBtNIxhkEozWE5MTXgGMOJ+V6dVg1CA/8AAAD//+JHONQAAAAGSURBVAMAkbfG+8RAXmYAAAAASUVORK5CYII="><span class="tag">Prototype · example data, not real clients</span></header>
+<h1>Invoice sent, customer pays, payment matched</h1>
+<p class="sub">Click through the main Volopay Accounts Receivable flow as a business would use it. Start at step 1, or jump to any step.</p>
+<nav class="rail" id="rail" aria-label="Steps"></nav>
+
+<div class="panel">
+<section class="view" id="v1">
+<h2>1 · Send an invoice</h2>
+<p class="hint">Example Studio Pvt Ltd sends an invoice. Every invoice is tracked from the moment it goes out.</p>
+<div class="form" id="newform" hidden>
+<div><label for="cust">Customer</label><select id="cust"><option>Example Co.</option><option>Sample Ltd.</option><option>Demo Traders</option></select></div>
+<div><label for="amt">Amount (₹)</label><input id="amt" type="number" value="85000" min="1" step="500"></div>
+<div><label for="due">Due date</label><input id="due" type="text" value="31 Dec 2026"></div>
+<div style="display:flex;align-items:end"><button class="btn" id="sendbtn" type="button">Send invoice</button></div>
+</div>
+<div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Due</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="row-actions"><button class="btn ghost" id="newbtn" type="button">+ New invoice</button><button class="btn" data-go="2" type="button">Next: customer pays →</button></div>
+</section>
+
+<section class="view" id="v2">
+<h2>2 · The customer pays</h2>
+<p class="hint">This is what the customer sees. The invoice has its own payment details, so the bank credit can be tied back to it.</p>
+<div class="split">
+<div class="card"><div style="color:var(--mut);font-size:13px">Invoice <b id="c-no"></b> from Example Studio Pvt Ltd</div><div class="big" id="c-amt"></div>
+<dl><dt>Billed to</dt><dd id="c-cust"></dd><dt>Due</dt><dd id="c-due"></dd><dt>Status</dt><dd><span class="chip sent">Sent</span></dd></dl></div>
+<div class="card soft" id="paycard"><b>Pay by bank transfer</b>
+<dl style="margin-top:10px"><dt>Account name</dt><dd>Example Studio Pvt Ltd</dd><dt>Account number</dt><dd id="c-acct"></dd><dt>Reference</dt><dd id="c-ref"></dd></dl>
+<p class="pay-note">This account number is made for this invoice only (example).</p>
+<div class="row-actions"><button class="btn" id="paybtn" type="button">Pay now</button></div></div>
+</div>
+<div class="success" id="paydone" hidden><div class="tick">✓</div><b>Payment sent</b><p class="hint" style="margin:4px 0 0">The money is on its way to the linked account.</p>
+<div class="row-actions" style="justify-content:center"><button class="btn" data-go="3" type="button">Next: see the match →</button></div></div>
+</section>
+
+<section class="view" id="v3">
+<h2>3 · The payment is matched automatically</h2>
+<p class="hint">Back on the business's side. Nobody compared the bank statement to the invoice list.</p>
+<div class="split">
+<div class="card"><div style="color:var(--mut);font-size:13px">Invoice <b id="m-no"></b></div><div class="big" id="m-amt"></div><span class="chip paid" id="m-chip">Paid · Matched</span>
+<dl style="margin-top:14px"><dt>Customer</dt><dd id="m-cust"></dd><dt>Received</dt><dd id="m-recv"></dd><dt>Matched to</dt><dd id="m-to"></dd><dt>Matched by</dt><dd>Linked account number</dd></dl></div>
+<div class="card"><b>What happened</b><ul class="tl" style="margin-top:12px">
+<li class="done"><i class="dot"></i><div><b>Invoice sent</b><span>Tracked as Sent</span></div></li>
+<li class="done"><i class="dot"></i><div><b>Payment received</b><span>Paid into the invoice's linked account</span></div></li>
+<li class="done"><i class="dot"></i><div><b>Matched automatically</b><span>Marked Paid · Matched, no manual entry</span></div></li></ul></div>
+</div>
+<div class="row-actions"><button class="btn" data-go="4" type="button">Next: more of the product →</button><button class="btn ghost" data-go="1" type="button">Back to invoices</button></div>
+</section>
+
+<section class="view" id="v4">
+<h2>4 · What else it does</h2>
+<p class="hint">The parts of Accounts Receivable around the main flow, with example numbers.</p>
+<div class="three">
+<div class="card"><b>Ageing view</b><p class="hint" style="margin:2px 0 12px;font-size:13px">Who owes what, and for how long.</p><div class="bars" id="bars"></div></div>
+<div class="card"><b>Reminders for late payers</b><p class="hint" style="margin:2px 0 12px;font-size:13px">INV-0137 · Demo Traders · <span id="r-days">12 days overdue</span></p><span class="chip late" id="r-chip">Overdue</span>
+<div class="row-actions"><button class="btn" id="remind" type="button">Send reminder</button></div></div>
+<div class="card"><b>Partial payments</b><p class="hint" style="margin:2px 0 12px;font-size:13px">INV-0140 · Sample Ltd. · ₹1,00,000</p><span class="chip part" id="p-chip">Partially paid</span>
+<dl style="margin-top:12px"><dt>Paid</dt><dd>₹40,000</dd><dt>Still open</dt><dd id="p-open">₹60,000</dd></dl>
+<div class="row-actions"><button class="btn" id="pbal" type="button">Customer pays balance</button></div></div>
+</div>
+<div class="row-actions"><button class="btn ghost" id="restart" type="button">Start again</button></div>
+</section>
+</div>
+<p class="foot">Prototype built for illustration. Names, amounts and account numbers are examples.</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+var inr=function(n){return '₹'+Number(n).toLocaleString('en-IN')};
+function seed(){return [
+{no:'INV-0142',cust:'Example Co.',due:'15 Dec 2026',amt:125000,st:'sent'},
+{no:'INV-0140',cust:'Sample Ltd.',due:'05 Dec 2026',amt:100000,st:'part',paid:40000},
+{no:'INV-0139',cust:'Sample Ltd.',due:'28 Nov 2026',amt:64000,st:'paid'},
+{no:'INV-0137',cust:'Demo Traders',due:'18 Nov 2026',amt:48000,st:'late'}]}
+var inv=seed();
+var cur=inv[0],step=1,nextNo=143;
+var steps=[['Send','Invoice goes out'],['Pay','Customer pays'],['Match','Auto-matched'],['More','Ageing, reminders']];
+var rail=document.getElementById('rail');
+steps.forEach(function(s,i){var b=document.createElement('button');b.type='button';b.innerHTML='<span class="n">'+(i+1)+'</span><span class="t">'+s[0]+'<small>'+s[1]+'</small></span>';b.onclick=function(){go(i+1)};rail.appendChild(b)});
+function chip(i){var m={sent:['sent','Sent'],paid:['paid','Paid · Matched'],late:['late','Overdue'],part:['part','Partially paid']}[i.st];return '<span class="chip '+m[0]+'">'+m[1]+'</span>'}
+function renderList(newNo){document.getElementById('list').innerHTML=inv.map(function(i){return '<tr'+(i.no===newNo?' class="new"':'')+'><td><b>'+i.no+'</b></td><td>'+i.cust+'</td><td>'+i.due+'</td><td class="r">'+inr(i.amt)+'</td><td>'+chip(i)+'</td></tr>'}).join('')}
+function acct(i){return '•••• '+(4000+parseInt(i.no.slice(4),10)*7%1000)}
+function fillPay(){var i=cur;document.getElementById('c-no').textContent=i.no;document.getElementById('c-amt').textContent=inr(i.amt);document.getElementById('c-cust').textContent=i.cust;document.getElementById('c-due').textContent=i.due;document.getElementById('c-acct').textContent=acct(i);document.getElementById('c-ref').textContent=i.no;
+var done=i.st==='paid';document.getElementById('paycard').hidden=done;document.getElementById('paydone').hidden=!done;document.getElementById('paybtn').disabled=false;document.getElementById('paybtn').textContent='Pay now '+inr(i.amt)}
+function fillMatch(){var i=cur,ok=i.st==='paid';document.getElementById('m-no').textContent=i.no;document.getElementById('m-amt').textContent=inr(i.amt);document.getElementById('m-cust').textContent=i.cust;
+document.getElementById('m-recv').textContent=ok?inr(i.amt):'Not yet';document.getElementById('m-to').textContent=ok?i.no:'Waiting for payment';
+var c=document.getElementById('m-chip');c.className='chip '+(ok?'paid':'sent');c.textContent=ok?'Paid · Matched':'Sent'}
+function fillBars(){var b={'Not due':0,'1–30 days':0,'31+ days':0};
+inv.forEach(function(i){if(i.st==='paid')return;var open=i.amt-(i.paid||0);var k=i.st==='late'?(late?'1–30 days':'1–30 days'):'Not due';if(i.st==='part')k='1–30 days';b[k]+=open});
+var mx=Math.max.apply(null,Object.keys(b).map(function(k){return b[k]}).concat([1]));
+document.getElementById('bars').innerHTML=Object.keys(b).map(function(k){return '<div class="bar"><span>'+k+'</span><span class="track"><i style="width:'+Math.round(b[k]/mx*100)+'%"></i></span><span>'+inr(b[k])+'</span></div>'}).join('')}
+var late=true;
+function go(n){step=n;document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('on',v.id==='v'+n)});
+Array.prototype.forEach.call(rail.children,function(b,i){b.setAttribute('aria-current',i+1===n?'true':'false')});
+if(n===1)renderList();if(n===2)fillPay();if(n===3)fillMatch();if(n===4)fillBars();window.scrollTo({top:0,behavior:'smooth'})}
+document.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(+b.dataset.go)}});
+var tt;function toast(t){var e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(function(){e.classList.remove('on')},2400)}
+document.getElementById('newbtn').onclick=function(){var f=document.getElementById('newform');f.hidden=!f.hidden};
+document.getElementById('sendbtn').onclick=function(){var a=parseInt(document.getElementById('amt').value,10);if(!a||a<1){toast('Enter an amount above zero.');return}
+var n={no:'INV-0'+nextNo++,cust:document.getElementById('cust').value,due:document.getElementById('due').value||'31 Dec 2026',amt:a,st:'sent'};inv.unshift(n);cur=n;renderList(n.no);document.getElementById('newform').hidden=true;toast(n.no+' sent to '+n.cust+'. Tracked as Sent.')};
+document.getElementById('paybtn').onclick=function(){var b=this;b.disabled=true;b.textContent='Processing…';setTimeout(function(){cur.st='paid';fillPay();toast('Payment received and matched to '+cur.no)},900)};
+document.getElementById('remind').onclick=function(){document.getElementById('r-chip').className='chip sent';document.getElementById('r-chip').textContent='Reminder sent';this.disabled=true;toast('Reminder sent to Demo Traders')};
+document.getElementById('pbal').onclick=function(){var p=inv.filter(function(i){return i.no==='INV-0140'})[0];p.st='paid';document.getElementById('p-chip').className='chip paid';document.getElementById('p-chip').textContent='Paid · Matched';document.getElementById('p-open').textContent='₹0';this.disabled=true;fillBars();toast('Balance received and matched to INV-0140')};
+function reset(){inv=seed();cur=inv[0];nextNo=143;
+document.getElementById('newform').hidden=true;
+var rc=document.getElementById('r-chip');rc.className='chip late';rc.textContent='Overdue';document.getElementById('remind').disabled=false;
+var pc=document.getElementById('p-chip');pc.className='chip part';pc.textContent='Partially paid';document.getElementById('p-open').textContent='₹60,000';document.getElementById('pbal').disabled=false;
+go(1)}
+document.getElementById('restart').onclick=reset;
+go(1);
+</script>
+</body></html>
